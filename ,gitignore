@@ -1,0 +1,9 @@
+venv/
+__pycache__/
+*.pyc
+.env
+client_secrets.json
+yt_token.pickle
+uploads/
+output/
+*.pickle

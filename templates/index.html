@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>ReelFlow — Auto Video Pipeline</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=IBM+Plex+Mono:wght@400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#080810;--s1:#0e0e1a;--s2:#141424;--border:#1e1e32;
+  --accent:#00e5ff;--red:#ff3a3a;--green:#00ff88;
+  --text:#dde1f0;--muted:#4a4a6a;--mono:'IBM Plex Mono',monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;overflow-x:hidden;}
+body::after{content:'';position:fixed;inset:0;z-index:9999;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);pointer-events:none;}
+header{display:flex;align-items:center;justify-content:space-between;padding:0 32px;height:56px;border-bottom:1px solid var(--border);background:rgba(8,8,16,0.95);backdrop-filter:blur(8px);position:sticky;top:0;z-index:100;}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:22px;letter-spacing:3px;color:var(--text);}
+.logo em{color:var(--accent);font-style:normal;}
+.status-bar{font-family:var(--mono);font-size:11px;color:var(--muted);display:flex;gap:20px;}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:5px;animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+.hero{padding:60px 32px 40px;max-width:1100px;margin:0 auto;border-bottom:1px solid var(--border);}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:3px;color:var(--accent);text-transform:uppercase;margin-bottom:18px;}
+.hero h1{font-family:'Syne',sans-serif;font-weight:800;font-size:clamp(44px,8vw,80px);line-height:0.95;letter-spacing:-1px;margin-bottom:18px;}
+.hero h1 .acc{color:var(--accent);}
+.hero h1 .red{color:var(--red);}
+.hero p{color:var(--muted);max-width:520px;line-height:1.7;font-size:15px;}
+.platform-pills{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap;}
+.pill{background:var(--s1);border:1px solid var(--border);padding:4px 14px;font-family:var(--mono);font-size:11px;color:var(--muted);border-radius:20px;}
+.pill.yt{border-color:var(--red);color:var(--red);}
+.pill.tg{border-color:#28b5e8;color:#28b5e8;}
+.pill.tt{border-color:var(--accent);color:var(--accent);}
+.pill.ig{border-color:#e1306c;color:#e1306c;}
+.main{max-width:1100px;margin:0 auto;padding:40px 32px;}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+.panel{background:var(--s1);border:1px solid var(--border);padding:24px;}
+.panel-title{font-family:'Syne',sans-serif;font-weight:700;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--accent);margin-bottom:18px;display:flex;align-items:center;gap:10px;}
+.panel-title::after{content:'';flex:1;height:1px;background:var(--border);}
+.tabs{display:flex;margin-bottom:18px;border-bottom:1px solid var(--border);}
+.tab{padding:8px 20px;font-family:var(--mono);font-size:12px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;transition:all 0.15s;user-select:none;}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+.tab-panel{display:none;}
+.tab-panel.active{display:block;}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:14px;}
+.field label{font-family:var(--mono);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);}
+.field input,.field select,.field textarea{background:var(--s2);border:1px solid var(--border);color:var(--text);padding:9px 12px;font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:border-color 0.15s;}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);}
+.field input[type=range]{padding:0;height:4px;accent-color:var(--accent);cursor:pointer;}
+.field textarea{resize:vertical;min-height:72px;}
+.url-input-wrap{position:relative;}
+.url-input-wrap input{width:100%;padding-right:48px;}
+.url-paste-btn{position:absolute;right:1px;top:1px;bottom:1px;background:var(--s2);border:none;border-left:1px solid var(--border);color:var(--muted);padding:0 14px;cursor:pointer;font-size:16px;transition:color 0.15s;}
+.url-paste-btn:hover{color:var(--accent);}
+.drop-zone{border:2px dashed var(--border);padding:32px;text-align:center;cursor:pointer;transition:all 0.2s;background:var(--s2);position:relative;}
+.drop-zone:hover,.drop-zone.over{border-color:var(--accent);background:rgba(0,229,255,0.04);}
+.drop-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.drop-icon{font-size:32px;margin-bottom:8px;}
+.drop-zone strong{color:var(--text);display:block;margin-bottom:3px;}
+.drop-zone small{color:var(--muted);}
+.toggle-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+.tog{border:1px solid var(--border);padding:10px 8px;cursor:pointer;transition:all 0.15s;user-select:none;text-align:center;}
+.tog.on{border-color:var(--accent);background:rgba(0,229,255,0.07);}
+.tog input{display:none;}
+.tog-icon{font-size:18px;margin-bottom:3px;}
+.tog-name{font-family:var(--mono);font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);}
+.tog.on .tog-name{color:var(--accent);}
+.plat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;}
+.plat{border:1px solid var(--border);padding:10px 6px;cursor:pointer;text-align:center;transition:all 0.15s;user-select:none;}
+.plat input{display:none;}
+.plat-icon{font-size:22px;margin-bottom:3px;}
+.plat-name{font-family:var(--mono);font-size:10px;color:var(--muted);}
+.plat.on-yt{border-color:var(--red);background:rgba(255,58,58,0.07);}
+.plat.on-tg{border-color:#28b5e8;background:rgba(40,181,232,0.07);}
+.plat.on-ig{border-color:#e1306c;background:rgba(225,48,108,0.07);}
+.submit-btn{width:100%;padding:16px;background:var(--accent);color:#08080f;border:none;font-family:'Syne',sans-serif;font-weight:800;font-size:18px;letter-spacing:3px;text-transform:uppercase;cursor:pointer;transition:all 0.15s;margin-top:8px;}
+.submit-btn:hover{background:#33ecff;transform:translateY(-1px);}
+.submit-btn:disabled{background:var(--s2);color:var(--muted);cursor:not-allowed;transform:none;}
+#prog-panel{display:none;margin-top:20px;background:var(--s1);border:1px solid var(--border);padding:20px;}
+.prog-header{font-family:'Syne',sans-serif;font-weight:700;font-size:16px;letter-spacing:2px;margin-bottom:12px;}
+.prog-bar-bg{background:var(--s2);height:3px;overflow:hidden;}
+.prog-bar{height:100%;background:var(--accent);width:0%;transition:width 0.5s;}
+.prog-step{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:10px;}
+#res-panel{display:none;margin-top:16px;background:rgba(0,255,136,0.04);border:1px solid var(--green);padding:24px;}
+.res-title{font-family:'Syne',sans-serif;font-weight:800;font-size:24px;letter-spacing:2px;color:var(--green);margin-bottom:16px;}
+.meta-card{background:var(--s2);border-left:3px solid var(--accent);padding:14px 16px;margin-bottom:10px;}
+.meta-card h5{font-family:var(--mono);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:6px;}
+.tag-cloud{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;}
+.tag{background:var(--s1);border:1px solid var(--border);padding:2px 9px;font-family:var(--mono);font-size:11px;color:var(--muted);}
+.pub-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-top:14px;}
+.pub-card{background:var(--s2);border:1px solid var(--border);padding:10px 14px;}
+.pub-card.ok{border-color:var(--green);}
+.pub-card.err{border-color:var(--red);}
+.pub-card h6{font-family:var(--mono);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:4px;}
+.pub-card a{color:var(--accent);font-size:12px;word-break:break-all;}
+.res-actions{display:flex;gap:10px;margin-top:16px;}
+.btn-dl,.btn-more{padding:10px 22px;font-family:'Syne',sans-serif;font-size:15px;font-weight:700;letter-spacing:1px;cursor:pointer;text-decoration:none;display:inline-block;transition:all 0.15s;}
+.btn-dl{background:var(--accent);color:#08080f;border:none;}
+.btn-more{background:transparent;border:1px solid var(--border);color:var(--text);}
+.btn-dl:hover{background:#33ecff;}
+.btn-more:hover{border-color:var(--text);}
+#err-panel{display:none;margin-top:16px;border:1px solid var(--red);padding:14px 18px;background:rgba(255,58,58,0.06);font-family:var(--mono);font-size:12px;color:var(--red);}
+.meta-test{margin-top:32px;}
+.gen-btn{background:transparent;border:1px solid var(--accent);color:var(--accent);padding:9px 22px;font-family:'Syne',sans-serif;font-size:14px;font-weight:700;letter-spacing:1px;cursor:pointer;transition:all 0.15s;margin-top:10px;}
+.gen-btn:hover{background:var(--accent);color:#08080f;}
+footer{border-top:1px solid var(--border);padding:20px 32px;text-align:center;font-family:var(--mono);font-size:11px;color:var(--muted);}
+@media(max-width:700px){.grid-2{grid-template-columns:1fr;}.toggle-row{grid-template-columns:repeat(2,1fr)};.plat-row{grid-template-columns:repeat(2,1fr);}.hero{padding:40px 20px 28px;}.main{padding:28px 20px;}}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">REEL<em>FLOW</em></div>
+  <div class="status-bar"><span><span class="dot"></span>ONLINE</span><span>yt-dlp · moviepy · llama-4</span></div>
+</header>
+<div class="hero">
+  <div class="eyebrow">// automated video repurposing pipeline</div>
+  <h1>DOWNLOAD<br><span class="acc">EDIT</span><br><span class="red">PUBLISH.</span></h1>
+  <p>Скачай з будь-якої платформи, додай брендинг, згенеруй AI-метадані та опублікуй одним кліком.</p>
+  <div class="platform-pills">
+    <span class="pill yt">▶ YouTube</span>
+    <span class="pill tt">♪ TikTok</span>
+    <span class="pill ig">◎ Instagram</span>
+    <span class="pill tg">✈ Telegram</span>
+    <span class="pill">Facebook</span>
+    <span class="pill">Twitter/X</span>
+  </div>
+</div>
+<div class="main">
+<form id="rf-form">
+<div class="grid-2">
+  <div>
+    <div class="panel">
+      <div class="panel-title">Джерело відео</div>
+      <div class="tabs">
+        <div class="tab active" data-tab="url">🔗 URL</div>
+        <div class="tab" data-tab="file">📁 Файл</div>
+      </div>
+      <div id="tab-url" class="tab-panel active">
+        <div class="field">
+          <label>Посилання на відео</label>
+          <div class="url-input-wrap">
+            <input type="text" name="source_url" id="url-input" placeholder="https://youtube.com/watch?v=...">
+            <button type="button" class="url-paste-btn" onclick="pasteclip()" title="Вставити">📋</button>
+          </div>
+        </div>
+      </div>
+      <div id="tab-file" class="tab-panel">
+        <div class="drop-zone" id="dz">
+          <input type="file" name="file" id="file-inp" accept="video/*">
+          <div class="drop-icon">🎬</div>
+          <strong id="dz-label">Перетягни або натисни</strong>
+          <small>MP4, MOV, AVI, MKV</small>
+        </div>
+      </div>
+      <div class="field" style="margin-top:14px;">
+        <label>Назва відео</label>
+        <input type="text" name="title" placeholder="Моє відео...">
+      </div>
+      <div class="field">
+        <label>Оригінальний автор</label>
+        <input type="text" name="original_author" placeholder="@username">
+      </div>
+      <div class="field">
+        <label>Контекст для AI</label>
+        <textarea name="context" placeholder="Опиши про що відео..."></textarea>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:20px;">
+      <div class="panel-title">Канал / Бренд</div>
+      <div class="field">
+        <label>Назва каналу</label>
+        <input type="text" name="channel_name" value="@kontentmedia8783">
+      </div>
+      <div class="field">
+        <label>URL каналу (для QR)</label>
+        <input type="text" name="channel_url" value="https://www.youtube.com/@kontentmedia8783">
+      </div>
+    </div>
+  </div>
+  <div>
+    <div class="panel">
+      <div class="panel-title">Редагування</div>
+      <div class="toggle-row">
+        <label class="tog on" id="t-wm"><input type="checkbox" name="add_watermark" checked><div class="tog-icon">🔖</div><div class="tog-name">Watermark</div></label>
+        <label class="tog on" id="t-outro"><input type="checkbox" name="add_outro" checked><div class="tog-icon">🎬</div><div class="tog-name">Outro QR</div></label>
+        <label class="tog on" id="t-music"><input type="checkbox" name="add_music" checked><div class="tog-icon">🎵</div><div class="tog-name">Музика</div></label>
+        <label class="tog" id="t-color"><input type="checkbox" name="color_enhance"><div class="tog-icon">✨</div><div class="tog-name">Колір+</div></label>
+        <label class="tog" id="t-author"><input type="checkbox" name="mention_author"><div class="tog-icon">©️</div><div class="tog-name">Автор</div></label>
+      </div>
+<div class="field">
+  <label>Трек музики (або рандом)</label>
+  <input type="text" name="music_track" placeholder="назва файлу або порожньо">
+</div>
+<div class="field">
+  <label>Або завантаж музику</label>
+  <div class="drop-zone" id="music-dz" style="padding:16px;">
+    <input type="file" name="music_file" id="music-inp" accept="audio/*" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;">
+    <div style="font-size:20px;margin-bottom:4px;">🎵</div>
+    <strong id="music-label" style="font-size:13px;">MP3, WAV, AAC</strong>
+  </div>
+</div>
+      <div class="field">
+        <label>Гучність музики: <span id="vol-v">15%</span></label>
+        <input type="range" name="music_volume" min="0" max="1" step="0.05" value="0.15" oninput="document.getElementById('vol-v').textContent=Math.round(this.value*100)+'%'">
+      </div>
+    </div>
+    <div class="panel" style="margin-top:20px;">
+      <div class="panel-title">Публікація</div>
+      <div class="plat-row">
+        <label class="plat" id="p-yt" data-code="youtube"><input type="checkbox"><div class="plat-icon">▶️</div><div class="plat-name">YouTube</div></label>
+        <label class="plat" id="p-tg" data-code="telegram"><input type="checkbox"><div class="plat-icon">✈️</div><div class="plat-name">Telegram</div></label>
+        <label class="plat" id="p-ig" data-code="instagram"><input type="checkbox"><div class="plat-icon">📸</div><div class="plat-name">Instagram</div></label>
+        <label class="plat" data-code="tiktok"><input type="checkbox" disabled><div class="plat-icon">🎵</div><div class="plat-name" style="color:#2a2a4a;">TikTok*</div></label>
+      </div>
+      <small style="color:var(--muted);font-family:var(--mono);font-size:10px;">* TikTok — manual upload</small>
+      <div id="tg-field" style="display:none;margin-top:10px;">
+  <div class="field">
+    <label>Telegram Chat ID або @назва</label>
+    <input type="text" name="tg_chat_override" placeholder="@my_channel або -1001234567">
+  </div>
+</div>
+      <input type="hidden" name="platforms" id="platforms-val">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;">
+        <div class="field">
+          <label>Приватність</label>
+          <select name="privacy">
+            <option value="private">🔒 Приватне</option>
+            <option value="unlisted">🔗 За посиланням</option>
+            <option value="public">🌍 Публічне</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Категорія YT</label>
+          <select name="category_id">
+            <option value="22">People & Blogs</option>
+            <option value="24">Entertainment</option>
+            <option value="28">Science & Tech</option>
+            <option value="17">Sports</option>
+            <option value="23">Comedy</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <button type="submit" class="submit-btn" id="run-btn">▶ ЗАПУСТИТИ ПАЙПЛАЙН</button>
+  </div>
+</div>
+
+<div id="prog-panel">
+  <div class="prog-header">ОБРОБКА <span style="color:var(--accent)">●</span></div>
+  <div class="prog-bar-bg"><div class="prog-bar" id="prog-bar"></div></div>
+  <div class="prog-step">→ <span id="prog-step">Ініціалізація...</span></div>
+</div>
+
+<div id="res-panel">
+  <div class="res-title">✓ PIPELINE COMPLETE</div>
+  <div class="grid-2">
+    <div>
+      <div class="meta-card"><h5>Назва</h5><p id="r-title"></p></div>
+      <div class="meta-card" style="margin-top:8px;"><h5>Опис</h5><p id="r-desc" style="font-size:13px;line-height:1.6;"></p></div>
+    </div>
+    <div>
+      <div class="meta-card"><h5>Теги</h5><div class="tag-cloud" id="r-tags"></div></div>
+      <div class="meta-card" style="margin-top:8px;"><h5>Хештеги</h5><p id="r-hash" style="font-family:var(--mono);font-size:12px;color:var(--accent);line-height:1.8;"></p></div>
+    </div>
+  </div>
+  <div class="pub-results" id="r-pub"></div>
+  <div class="res-actions">
+    <a href="#" id="dl-btn" class="btn-dl">⬇ ЗАВАНТАЖИТИ</a>
+    <button type="button" class="btn-more" onclick="resetForm()">+ НОВИЙ</button>
+  </div>
+</div>
+
+<div id="err-panel"></div>
+
+<div class="meta-test">
+  <div class="panel">
+    <div class="panel-title">Тест AI метаданих</div>
+    <div class="grid-2">
+      <div class="field"><label>Назва для тесту</label><input type="text" id="mt-title" placeholder="Топ-10 котячих мемів"></div>
+      <div class="field">
+        <label>Платформа</label>
+        <select id="mt-plat">
+          <option value="youtube">YouTube</option>
+          <option value="tiktok">TikTok</option>
+          <option value="instagram">Instagram</option>
+        </select>
+      </div>
+    </div>
+    <button type="button" class="gen-btn" onclick="testMeta()">⚡ ГЕНЕРУВАТИ</button>
+    <div id="mt-result" style="display:none;margin-top:16px;">
+      <div class="meta-card"><h5>Назва</h5><p id="mt-t"></p></div>
+      <div class="meta-card" style="margin-top:8px;"><h5>Опис</h5><p id="mt-d" style="font-size:13px;line-height:1.6;"></p></div>
+      <div class="meta-card" style="margin-top:8px;"><h5>Теги</h5><div class="tag-cloud" id="mt-tags"></div></div>
+      <div class="meta-card" style="margin-top:8px;"><h5>Хештеги</h5><p id="mt-hash" style="font-family:var(--mono);font-size:12px;color:var(--accent);"></p></div>
+    </div>
+  </div>
+</div>
+
+</form>
+</div>
+
+<footer>REELFLOW v2.0 — yt-dlp · MoviePy · Llama 4 Scout · YouTube API v3 · Telegram · Instagram</footer>
+
+<script>
+// TABS
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', function() {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(x => x.classList.remove('active'));
+    this.classList.add('active');
+    document.getElementById('tab-' + this.dataset.tab).classList.add('active');
+  });
+});
+
+// DRAG DROP
+const dz = document.getElementById('dz');
+const finp = document.getElementById('file-inp');
+const dzl = document.getElementById('dz-label');
+dz.addEventListener('dragover', function(e) { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', function() { dz.classList.remove('over'); });
+dz.addEventListener('drop', function(e) {
+  e.preventDefault(); dz.classList.remove('over');
+  if(e.dataTransfer.files[0]) { finp.files = e.dataTransfer.files; dzl.textContent = e.dataTransfer.files[0].name; }
+});
+finp.addEventListener('change', function() { if(finp.files[0]) dzl.textContent = finp.files[0].name; });
+document.getElementById('music-inp').addEventListener('change', function() {
+  if(this.files[0]) document.getElementById('music-label').textContent = this.files[0].name;
+});
+// PASTE
+async function pasteclip() {
+  try { document.getElementById('url-input').value = await navigator.clipboard.readText(); }
+  catch(e) { document.getElementById('url-input').focus(); }
+}
+
+// TOGGLES — виправлено
+document.querySelectorAll('.tog').forEach(function(tog) {
+  tog.addEventListener('click', function(e) {
+    e.preventDefault();
+    this.classList.toggle('on');
+    const cb = this.querySelector('input[type=checkbox]');
+    if(cb) cb.checked = this.classList.contains('on');
+  });
+});
+
+// PLATFORMS — виправлено
+document.querySelectorAll('.plat').forEach(function(p) {
+  p.addEventListener('click', function(e) {
+    e.preventDefault();
+    const code = this.dataset.code;
+    if(code === 'tiktok') return;
+    const wasOn = this.classList.contains('on-' + code.substring(0,2));
+    this.classList.toggle('on-' + code.substring(0,2));
+    
+    // Показати/сховати поле Telegram
+    if(code === 'telegram') {
+      const tgField = document.getElementById('tg-field');
+      if(tgField) tgField.style.display = wasOn ? 'none' : 'block';
+    }
+    syncPlatforms();
+  });
+});
+
+function syncPlatforms() {
+  const sel = [];
+  document.querySelectorAll('.plat').forEach(function(p) {
+    const code = p.dataset.code;
+    if(code && code !== 'tiktok' && p.classList.contains('on-' + code.substring(0,2))) {
+      sel.push(code);
+    }
+  });
+  document.getElementById('platforms-val').value = sel.join(',');
+}
+
+// POLL
+let pollT = null;
+function startPoll(jobId) {
+  const bar = document.getElementById('prog-bar');
+  const step = document.getElementById('prog-step');
+  pollT = setInterval(async function() {
+    const r = await fetch('/api/job/' + jobId);
+    const d = await r.json();
+    bar.style.width = (d.pct || 5) + '%';
+    step.textContent = d.step || '...';
+    if(d.status === 'done') {
+      clearInterval(pollT);
+      bar.style.width = '100%';
+      bar.style.background = 'var(--green)';
+      setTimeout(function() { showResult(d); }, 400);
+    }
+    if(d.status === 'error') { clearInterval(pollT); showErr(d.error); }
+  }, 1100);
+}
+
+function showResult(d) {
+  document.getElementById('prog-panel').style.display = 'none';
+  document.getElementById('res-panel').style.display = 'block';
+  const m = d.metadata || {};
+  document.getElementById('r-title').textContent = m.title || '';
+  document.getElementById('r-desc').textContent = m.description || '';
+  document.getElementById('r-hash').textContent = m.hashtags || '';
+  const te = document.getElementById('r-tags');
+  te.innerHTML = '';
+  (m.tags || []).forEach(function(t) {
+    const s = document.createElement('span'); s.className = 'tag'; s.textContent = '#' + t; te.appendChild(s);
+  });
+  const pubEl = document.getElementById('r-pub');
+  pubEl.innerHTML = '';
+  Object.entries(d.publish || {}).forEach(function([plat, res]) {
+    const c = document.createElement('div');
+    const ok = !res.error;
+    c.className = 'pub-card ' + (ok ? 'ok' : 'err');
+    c.innerHTML = '<h6>' + plat + '</h6>' + (ok
+      ? '<a href="' + (res.url || '') + '" target="_blank">' + (res.url ? '▶ Відкрити' : '✓ Опубліковано') + '</a>'
+      : '<span style="color:var(--red);font-size:11px">' + res.error + '</span>');
+    pubEl.appendChild(c);
+  });
+  if(d.output_path) document.getElementById('dl-btn').href = '/api/download/' + d.output_path.split(/[\\/]/).pop();
+  document.getElementById('run-btn').disabled = false;
+  document.getElementById('run-btn').textContent = '▶ ЗАПУСТИТИ ПАЙПЛАЙН';
+}
+
+function showErr(msg) {
+  document.getElementById('prog-panel').style.display = 'none';
+  const ep = document.getElementById('err-panel');
+  ep.style.display = 'block';
+  ep.textContent = '❌ ' + msg;
+  document.getElementById('run-btn').disabled = false;
+  document.getElementById('run-btn').textContent = '▶ ЗАПУСТИТИ ПАЙПЛАЙН';
+}
+
+function resetForm() {
+  document.getElementById('res-panel').style.display = 'none';
+  document.getElementById('err-panel').style.display = 'none';
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+// SUBMIT
+document.getElementById('rf-form').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  syncPlatforms();
+  document.getElementById('err-panel').style.display = 'none';
+  document.getElementById('res-panel').style.display = 'none';
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true;
+  btn.textContent = 'ЗАПУСК...';
+  document.getElementById('prog-bar').style.width = '3%';
+  document.getElementById('prog-bar').style.background = 'var(--accent)';
+  document.getElementById('prog-panel').style.display = 'block';
+  const fd = new FormData(this);
+  const r = await fetch('/api/run', {method: 'POST', body: fd});
+  const data = await r.json();
+  startPoll(data.job_id);
+});
+
+// META TEST
+async function testMeta() {
+  const title = document.getElementById('mt-title').value;
+  if(!title) return;
+  const fd = new FormData();
+  fd.append('title', title);
+  fd.append('platform', document.getElementById('mt-plat').value);
+  const r = await fetch('/api/metadata', {method: 'POST', body: fd});
+  const d = await r.json();
+  document.getElementById('mt-t').textContent = d.title;
+  document.getElementById('mt-d').textContent = d.description;
+  document.getElementById('mt-hash').textContent = d.hashtags || '';
+  const te = document.getElementById('mt-tags');
+  te.innerHTML = '';
+  (d.tags || []).forEach(function(t) {
+    const s = document.createElement('span'); s.className = 'tag'; s.textContent = '#' + t; te.appendChild(s);
+  });
+  document.getElementById('mt-result').style.display = 'block';
+}
+</script>
+</body>
+</html>

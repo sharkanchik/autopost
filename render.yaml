@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: reelflow
+    env: python
+    buildCommand: apt-get install -y ffmpeg && pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: TG_BOT_TOKEN
+        sync: false
+      - key: TG_CHAT_ID
+        sync: false
+      - key: AUTH_USER
+        sync: false
+      - key: AUTH_PASS
+        sync: false
+      - key: WATERMARK_PATH
+        value: assets/watermarks/logo.png
+      - key: MUSIC_DIR
+        value: assets/music
+```
+
+**Крок 3** — створи `.gitignore`:
+```
+venv/
+__pycache__/
+*.pickle
+*.pyc
+.env
+uploads/
+output/
+client_secrets.json
+yt_token.pickle
